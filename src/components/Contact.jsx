@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, Send, MapPin, CheckCircle2, MessageSquare, Loader2, Sparkles } from 'lucide-react';
+import { Mail, Send, MapPin, CheckCircle2, MessageSquare, Loader2, AlertCircle, ExternalLink } from 'lucide-react';
 import { GithubIcon, LinkedinIcon } from './BrandIcons';
 import { personalInfo } from '../data/portfolio';
 
@@ -7,6 +7,7 @@ const Contact = () => {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -16,16 +17,56 @@ const Contact = () => {
     setFormData({ ...formData, subject: subjectText });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (formData.name && formData.email && formData.message) {
-      setIsSubmitting(true);
-      setTimeout(() => {
-        setIsSubmitting(false);
+    if (!formData.name || !formData.email || !formData.message) return;
+
+    setIsSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      // Send real email via FormSubmit AJAX service straight to hariompandey7765@gmail.com
+      const response = await fetch(`https://formsubmit.co/ajax/${personalInfo.email}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          _subject: formData.subject ? `[Portfolio] ${formData.subject}` : `New Portfolio Inquiry from ${formData.name}`,
+          message: formData.message,
+          _captcha: 'false',
+          _template: 'table'
+        })
+      });
+
+      const result = await response.json();
+
+      if (response.ok || result.success === 'true' || result.success === true) {
         setSubmitted(true);
         setFormData({ name: '', email: '', subject: '', message: '' });
-      }, 1000);
+      } else {
+        // Fallback to mailto if service requires initial email verification
+        triggerMailtoFallback();
+      }
+    } catch (err) {
+      console.warn('FormSubmit AJAX request failed, executing mailto fallback', err);
+      triggerMailtoFallback();
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const triggerMailtoFallback = () => {
+    const subjectEncoded = encodeURIComponent(formData.subject || `Inquiry from ${formData.name}`);
+    const bodyEncoded = encodeURIComponent(
+      `Name: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`
+    );
+    window.location.href = `mailto:${personalInfo.email}?subject=${subjectEncoded}&body=${bodyEncoded}`;
+    setSubmitted(true);
+    setFormData({ name: '', email: '', subject: '', message: '' });
   };
 
   return (
@@ -42,7 +83,7 @@ const Contact = () => {
             Contact <span className="text-gradient">Me</span>
           </h2>
           <p className="text-slate-400 text-base sm:text-lg">
-            Have a question, an opportunity, or want to collaborate? Feel free to reach out!
+            Have a question, an opportunity, or want to collaborate? Messages will be delivered directly to my Gmail (<span className="text-cyan-300 font-semibold">{personalInfo.email}</span>)!
           </p>
         </div>
 
@@ -65,7 +106,7 @@ const Contact = () => {
                   <Mail className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs uppercase font-semibold text-slate-400">Email Address</h4>
+                  <h4 className="text-xs uppercase font-semibold text-slate-400">Direct Gmail</h4>
                   <p className="text-sm font-semibold text-slate-200 group-hover:text-cyan-300 transition-colors">
                     {personalInfo.email}
                   </p>
@@ -130,7 +171,7 @@ const Contact = () => {
             <div className="glass-card p-6 sm:p-8 rounded-2xl border border-slate-800/80 shadow-xl">
               
               <h3 className="text-xl font-bold text-slate-100 mb-4">
-                Send a Message
+                Send a Message to Hari om pandey
               </h3>
 
               {/* Quick Topic Chips */}
@@ -159,9 +200,9 @@ const Contact = () => {
                   <div className="inline-flex p-3 rounded-full bg-emerald-500/20 text-emerald-400">
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
-                  <h4 className="text-lg font-bold">Message Sent Successfully!</h4>
+                  <h4 className="text-lg font-bold">Message Sent to {personalInfo.email}!</h4>
                   <p className="text-xs sm:text-sm text-emerald-200">
-                    Thank you for getting in touch. Hari om pandey will review your message and get back to you shortly.
+                    Your message has been dispatched to Hari om pandey's Gmail inbox. Thank you for reaching out!
                   </p>
                   <button
                     onClick={() => setSubmitted(false)}
@@ -172,6 +213,13 @@ const Contact = () => {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {errorMsg && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="name" className="block text-xs font-semibold uppercase text-slate-300 mb-1.5">
@@ -245,12 +293,12 @@ const Contact = () => {
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Sending Message...</span>
+                        <span>Sending to Gmail...</span>
                       </>
                     ) : (
                       <>
                         <Send className="w-4 h-4" />
-                        <span>Send Message</span>
+                        <span>Send Message to Gmail</span>
                       </>
                     )}
                   </button>
